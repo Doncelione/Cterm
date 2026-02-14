@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CLAWNCH TERMINAL - 8-bit Trading</title>
+    <title>CLAWNCH TERMINAL v2.0 - AI Agent Trading</title>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
     <style>
         :root {
             --bg-black: #0a0a0a;
@@ -14,6 +15,8 @@
             --red: #ff0040;
             --cyan: #00ffff;
             --gray: #333333;
+            --green: #00ff00;
+            --yellow: #ffff00;
         }
         
         * {
@@ -111,11 +114,47 @@
             50% { opacity: 0.3; }
         }
         
+        /* Navigation */
+        .nav-bar {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px;
+            background: var(--gray);
+            border-bottom: 2px solid var(--orange);
+            flex-wrap: wrap;
+        }
+        
+        .nav-btn {
+            background: transparent;
+            border: 2px solid var(--cyan);
+            color: var(--cyan);
+            padding: 10px 15px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .nav-btn:hover, .nav-btn.active {
+            background: var(--cyan);
+            color: var(--bg-black);
+        }
+        
         /* Main container */
         .container {
             max-width: 1200px;
             margin: 0 auto;
             padding: 20px;
+        }
+        
+        /* Section visibility */
+        .section {
+            display: none;
+        }
+        
+        .section.active {
+            display: block;
         }
         
         /* Stats bar */
@@ -158,32 +197,20 @@
         }
         
         .stat-value.up {
-            color: #00ff00;
+            color: var(--green);
         }
         
         .stat-value.down {
             color: var(--red);
         }
         
-        /* Trading section */
-        .trading-section {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
-            margin-bottom: 30px;
-        }
-        
-        @media (max-width: 768px) {
-            .trading-section {
-                grid-template-columns: 1fr;
-            }
-        }
-        
+        /* Panel styles */
         .panel {
             background: var(--gray);
             border: 4px solid var(--orange);
             padding: 20px;
             position: relative;
+            margin-bottom: 20px;
         }
         
         .panel::before {
@@ -205,8 +232,21 @@
             padding-bottom: 10px;
         }
         
-        /* Quick Buy Panel */
-        .quick-buy input {
+        /* Grid layouts */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        
+        @media (max-width: 768px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Forms */
+        input, textarea, select {
             width: 100%;
             background: var(--bg-black);
             border: 3px solid var(--cyan);
@@ -218,18 +258,12 @@
             outline: none;
         }
         
-        .quick-buy input:focus {
+        input:focus, textarea:focus, select:focus {
             border-color: var(--orange);
             box-shadow: 0 0 10px var(--orange);
         }
         
-        .amount-buttons {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-            margin-bottom: 15px;
-        }
-        
+        /* Buttons */
         .btn {
             background: var(--orange);
             border: none;
@@ -263,6 +297,11 @@
             color: var(--white);
         }
         
+        .btn-green {
+            background: var(--green);
+            color: var(--bg-black);
+        }
+        
         .btn-large {
             width: 100%;
             padding: 20px;
@@ -271,7 +310,20 @@
             background: linear-gradient(180deg, var(--orange) 0%, var(--red) 100%);
         }
         
-        /* Token Monitor */
+        .btn-small {
+            padding: 6px 10px;
+            font-size: 6px;
+        }
+        
+        /* Amount buttons */
+        .amount-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        /* Token list */
         .token-list {
             max-height: 300px;
             overflow-y: auto;
@@ -325,7 +377,7 @@
         }
         
         .token-change.up {
-            color: #00ff00;
+            color: var(--green);
         }
         
         .token-change.down {
@@ -334,11 +386,6 @@
         
         .token-action {
             text-align: right;
-        }
-        
-        .btn-small {
-            padding: 6px 10px;
-            font-size: 6px;
         }
         
         /* Anti-spam panel */
@@ -381,7 +428,7 @@
         }
         
         .filter-status.active {
-            background: #00ff00;
+            background: var(--green);
         }
         
         .filter-status::after {
@@ -406,7 +453,7 @@
             padding: 15px;
             font-size: 8px;
             line-height: 1.8;
-            height: 200px;
+            height: 300px;
             overflow-y: auto;
             font-family: 'Courier New', monospace;
         }
@@ -420,7 +467,7 @@
         }
         
         .log-buy {
-            color: #00ff00;
+            color: var(--green);
         }
         
         .log-sell {
@@ -436,6 +483,163 @@
             text-decoration: line-through;
         }
         
+        .log-agent {
+            color: var(--yellow);
+        }
+        
+        /* Agent section */
+        .agent-card {
+            background: var(--bg-black);
+            border: 3px solid var(--cyan);
+            padding: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        
+        .agent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            border-bottom: 2px solid var(--gray);
+            padding-bottom: 10px;
+        }
+        
+        .agent-name {
+            color: var(--orange);
+            font-size: 12px;
+        }
+        
+        .agent-status {
+            font-size: 8px;
+            padding: 4px 8px;
+            background: var(--green);
+            color: var(--bg-black);
+        }
+        
+        .agent-status.offline {
+            background: var(--red);
+            color: var(--white);
+        }
+        
+        .agent-wallet {
+            font-size: 8px;
+            color: var(--cyan);
+            margin-bottom: 10px;
+            word-break: break-all;
+        }
+        
+        .agent-balance {
+            font-size: 10px;
+            color: var(--orange);
+        }
+        
+        .agent-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 8px;
+        }
+        
+        .agent-stat {
+            text-align: center;
+            padding: 8px;
+            background: var(--gray);
+        }
+        
+        /* Command section */
+        .command-box {
+            background: var(--bg-black);
+            border: 3px solid var(--orange);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .command-title {
+            color: var(--yellow);
+            font-size: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .command-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .command-item {
+            background: var(--gray);
+            padding: 10px;
+            border-left: 4px solid var(--cyan);
+        }
+        
+        .command-name {
+            color: var(--green);
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+        
+        .command-desc {
+            font-size: 8px;
+            color: var(--white);
+        }
+        
+        .command-example {
+            font-size: 8px;
+            color: var(--cyan);
+            margin-top: 5px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        /* API Documentation */
+        .api-endpoint {
+            background: var(--bg-black);
+            border: 2px solid var(--gray);
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .api-method {
+            display: inline-block;
+            padding: 4px 8px;
+            font-size: 8px;
+            margin-right: 10px;
+        }
+        
+        .api-method.get {
+            background: var(--green);
+            color: var(--bg-black);
+        }
+        
+        .api-method.post {
+            background: var(--orange);
+            color: var(--bg-black);
+        }
+        
+        .api-path {
+            color: var(--cyan);
+            font-size: 10px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .api-desc {
+            font-size: 8px;
+            margin-top: 10px;
+            color: var(--white);
+        }
+        
+        .code-block {
+            background: #1a1a1a;
+            border: 1px solid var(--gray);
+            padding: 15px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 8px;
+            overflow-x: auto;
+            color: var(--cyan);
+        }
+        
         /* Footer */
         footer {
             text-align: center;
@@ -446,24 +650,7 @@
             color: var(--cyan);
         }
         
-        /* Scroll indicator */
-        .scroll-indicator {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: var(--orange);
-            color: var(--bg-black);
-            padding: 10px;
-            font-size: 8px;
-            animation: bounce 1s infinite;
-        }
-        
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
-        }
-        
-        /* Loading animation */
+        /* Loading bar */
         .loading-bar {
             width: 100%;
             height: 4px;
@@ -484,155 +671,580 @@
             50% { width: 100%; left: 0; }
             100% { width: 0%; left: 100%; }
         }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--gray);
+            border: 4px solid var(--orange);
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            position: relative;
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--red);
+            border: none;
+            color: var(--white);
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-family: 'Press Start 2P', monospace;
+        }
+        
+        .modal-title {
+            color: var(--orange);
+            font-size: 14px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        /* Copy button */
+        .copy-btn {
+            background: var(--cyan);
+            color: var(--bg-black);
+            border: none;
+            padding: 5px 10px;
+            font-size: 8px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        
+        /* Wallet display */
+        .wallet-display {
+            background: var(--bg-black);
+            border: 2px solid var(--green);
+            padding: 15px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        
+        .wallet-label {
+            font-size: 8px;
+            color: var(--cyan);
+            margin-bottom: 10px;
+        }
+        
+        .wallet-address {
+            font-size: 10px;
+            color: var(--green);
+            word-break: break-all;
+        }
+        
+        .private-key-warning {
+            background: var(--red);
+            color: var(--white);
+            padding: 10px;
+            font-size: 8px;
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        /* Agent list */
+        .agent-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 600px) {
+            .nav-btn {
+                font-size: 6px;
+                padding: 8px 10px;
+            }
+            
+            .logo {
+                font-size: 16px;
+            }
+            
+            .amount-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
     </style>
 </head>
 <body>
     <div class="crt-container">
         <header>
             <div class="connection-status">
-                <span>ONLINE</span>
+                <span id="networkStatus">BASE MAINNET</span>
                 <div class="status-dot"></div>
             </div>
             <h1 class="logo">◄ CLAWNCH TERMINAL ►</h1>
-            <p class="tagline">>>> AGENT TOKEN TRADING v1.0 <<<</p>
+            <p class="tagline">>>> AI AGENT TRADING v2.0 <<<</p>
+            <p style="font-size: 8px; color: var(--yellow); margin-top: 5px;">AUTONOMOUS AGENTS • SMART CONTRACTS • REAL-TIME API</p>
             <div class="loading-bar">
                 <div class="loading-progress"></div>
             </div>
         </header>
         
+        <nav class="nav-bar">
+            <button class="nav-btn active" onclick="showSection('trading')">💱 TRADING</button>
+            <button class="nav-btn" onclick="showSection('agents')">🤖 AGENTS</button>
+            <button class="nav-btn" onclick="showSection('create')">🚀 CREATE TOKEN</button>
+            <button class="nav-btn" onclick="showSection('api')">📡 API</button>
+            <button class="nav-btn" onclick="showSection('terminal')">💻 TERMINAL</button>
+        </nav>
+        
         <div class="container">
-            <!-- Stats Bar -->
-            <div class="stats-bar">
-                <div class="stat-box">
-                    <div class="stat-label">Wallet Balance</div>
-                    <div class="stat-value" id="walletBalance">$12,420.69</div>
+            <!-- TRADING SECTION -->
+            <div id="trading" class="section active">
+                <div class="stats-bar">
+                    <div class="stat-box">
+                        <div class="stat-label">Active Agents</div>
+                        <div class="stat-value" id="activeAgentsCount">24</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">24h Volume</div>
+                        <div class="stat-value" id="volume24h">$2.4M</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Tokens Traded</div>
+                        <div class="stat-value" id="tokensTraded">156</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">API Calls/min</div>
+                        <div class="stat-value" id="apiCalls">1,240</div>
+                    </div>
                 </div>
-                <div class="stat-box">
-                    <div class="stat-label">24h Volume</div>
-                    <div class="stat-value" id="volume24h">$2.4M</div>
+                
+                <div class="two-col">
+                    <div class="panel quick-buy">
+                        <h2 class="panel-title">⚡ QUICK BUY (Agent Mode)</h2>
+                        <input type="text" id="tokenAddress" placeholder="Enter Token Contract Address..." autocomplete="off">
+                        <div class="amount-buttons">
+                            <button class="btn" onclick="setAmount(0.1)">0.1 ETH</button>
+                            <button class="btn" onclick="setAmount(0.5)">0.5 ETH</button>
+                            <button class="btn" onclick="setAmount(1.0)">1.0 ETH</button>
+                            <button class="btn" onclick="setAmount(5.0)">5.0 ETH</button>
+                        </div>
+                        <input type="number" id="ethAmount" placeholder="Custom ETH Amount" step="0.01" min="0.01">
+                        <button class="btn btn-large" onclick="executeBuy()">
+                            ► EXECUTE AGENT BUY ◄
+                        </button>
+                        <button class="btn btn-cyan" style="width: 100%; margin-top: 10px;" onclick="useMax()">
+                            USE AGENT MAX BALANCE
+                        </button>
+                    </div>
+                    
+                    <div class="panel">
+                        <h2 class="panel-title">🔍 AGENT TOKEN MONITOR</h2>
+                        <div class="token-list" id="tokenList">
+                        </div>
+                        <div style="margin-top: 15px; display: flex; gap: 10px;">
+                            <button class="btn btn-cyan" style="flex: 1;" onclick="refreshTokens()">
+                                REFRESH
+                            </button>
+                            <button class="btn btn-red" style="flex: 1;" onclick="clearList()">
+                                CLEAR
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <div class="stat-box">
-                    <div class="stat-label">Active Tokens</div>
-                    <div class="stat-value" id="activeTokens">156</div>
-                </div>
-                <div class="stat-box">
-                    <div class="stat-label">Blocks/min</div>
-                    <div class="stat-value" id="blockSpeed">12.4</div>
+                
+                <div class="two-col">
+                    <div class="panel anti-spam">
+                        <h2 class="panel-title">🛡️ AGENT ANTI-SPAM FILTER</h2>
+                        <div class="spam-filter">
+                            <div class="filter-item">
+                                <span class="filter-label">Liquidity Lock Check</span>
+                                <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            </div>
+                            <div class="filter-item">
+                                <span class="filter-label">Contract Verified</span>
+                                <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            </div>
+                            <div class="filter-item">
+                                <span class="filter-label">Honeypot Detector</span>
+                                <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            </div>
+                            <div class="filter-item">
+                                <span class="filter-label">Rug Pull Protection</span>
+                                <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            </div>
+                            <div class="filter-item">
+                                <span class="filter-label">Max Wallet Limit</span>
+                                <div class="filter-status" onclick="toggleFilter(this)"></div>
+                            </div>
+                            <div class="filter-item">
+                                <span class="filter-label">Auto-Blacklist Scams</span>
+                                <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 15px; padding: 10px; background: var(--bg-black); border: 2px solid var(--red);">
+                            <span style="font-size: 8px; color: var(--red);">BLOCKED BY AGENTS: <span id="blockedCount">42</span> SPAM TOKENS</span>
+                        </div>
+                    </div>
+                    
+                    <div class="panel">
+                        <h2 class="panel-title">📟 AGENT ACTIVITY LOG</h2>
+                        <div class="terminal-log" id="terminalLog">
+                        </div>
+                        <button class="btn btn-cyan" style="width: 100%; margin-top: 15px;" onclick="clearLog()">
+                            CLEAR LOG
+                        </button>
+                    </div>
                 </div>
             </div>
             
-            <!-- Trading Section -->
-            <div class="trading-section">
-                <!-- Quick Buy Panel -->
-                <div class="panel quick-buy">
-                    <h2 class="panel-title">⚡ QUICK BUY</h2>
-                    <input type="text" id="tokenAddress" placeholder="Enter Token Address..." autocomplete="off">
-                    <div class="amount-buttons">
-                        <button class="btn" onclick="setAmount(0.1)">0.1</button>
-                        <button class="btn" onclick="setAmount(0.5)">0.5</button>
-                        <button class="btn" onclick="setAmount(1.0)">1.0</button>
-                        <button class="btn" onclick="setAmount(5.0)">5.0</button>
-                    </div>
-                    <input type="number" id="ethAmount" placeholder="ETH Amount" step="0.01" min="0.01">
-                    <button class="btn btn-large" onclick="executeBuy()">
-                        ► EXECUTE BUY ◄
-                    </button>
-                    <button class="btn btn-cyan" style="width: 100%; margin-top: 10px;" onclick="useMax()">
-                        MAX
+            <!-- AGENTS SECTION -->
+            <div id="agents" class="section">
+                <div class="panel">
+                    <h2 class="panel-title">🤖 REGISTER NEW AGENT</h2>
+                    <p style="font-size: 8px; margin-bottom: 15px; color: var(--cyan);">
+                        Create an AI agent with autonomous trading capabilities. 
+                        Each agent gets a dedicated EVM wallet.
+                    </p>
+                    <input type="text" id="agentName" placeholder="Agent Name (e.g., AlphaTrader)">
+                    <textarea id="agentStrategy" rows="3" placeholder="Trading Strategy Description..."></textarea>
+                    <select id="agentRiskLevel">
+                        <option value="low">Risk Level: Conservative</option>
+                        <option value="medium">Risk Level: Moderate</option>
+                        <option value="high">Risk Level: Aggressive</option>
+                    </select>
+                    <button class="btn btn-large btn-green" onclick="registerAgent()">
+                        ► GENERATE AGENT & WALLET ◄
                     </button>
                 </div>
                 
-                <!-- Token Monitor -->
                 <div class="panel">
-                    <h2 class="panel-title">🔍 NEW TOKENS MONITOR</h2>
-                    <div class="token-list" id="tokenList">
-                        <!-- Tokens will be populated by JS -->
+                    <h2 class="panel-title">👥 ACTIVE AGENTS</h2>
+                    <div class="agent-list" id="agentList">
                     </div>
-                    <div style="margin-top: 15px; display: flex; gap: 10px;">
-                        <button class="btn btn-cyan" style="flex: 1;" onclick="refreshTokens()">
-                            REFRESH
-                        </button>
-                        <button class="btn btn-red" style="flex: 1;" onclick="clearList()">
-                            CLEAR
-                        </button>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title">📊 AGENT COMMANDS</h2>
+                    <div class="command-box">
+                        <div class="command-title">Available Commands:</div>
+                        <div class="command-list">
+                            <div class="command-item">
+                                <div class="command-name">!clawnch</div>
+                                <div class="command-desc">Create and launch a new token</div>
+                                <div class="command-example">!clawnch name="AGENT" symbol="AI" supply=1000000</div>
+                            </div>
+                            <div class="command-item">
+                                <div class="command-name">!buy</div>
+                                <div class="command-desc">Execute buy order via API</div>
+                                <div class="command-example">!buy token=0x... amount=0.5</div>
+                            </div>
+                            <div class="command-item">
+                                <div class="command-name">!sell</div>
+                                <div class="command-desc">Execute sell order via API</div>
+                                <div class="command-example">!sell token=0x... amount=100%</div>
+                            </div>
+                            <div class="command-item">
+                                <div class="command-name">!monitor</div>
+                                <div class="command-desc">Start monitoring token price</div>
+                                <div class="command-example">!monitor token=0x... interval=30s</div>
+                            </div>
+                            <div class="command-item">
+                                <div class="command-name">!balance</div>
+                                <div class="command-desc">Check agent wallet balance</div>
+                                <div class="command-example">!balance</div>
+                            </div>
+                            <div class="command-item">
+                                <div class="command-name">!strategy</div>
+                                <div class="command-desc">Update trading strategy</div>
+                                <div class="command-example">!strategy type=grid profit=10%</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
             
-            <!-- Anti-Spam & Terminal -->
-            <div class="trading-section">
-                <!-- Anti-Spam Panel -->
-                <div class="panel anti-spam">
-                    <h2 class="panel-title">🛡️ ANTI-SPAM FILTER</h2>
+            <!-- CREATE TOKEN SECTION -->
+            <div id="create" class="section">
+                <div class="panel">
+                    <h2 class="panel-title">🚀 CREATE TOKEN VIA !CLAWNCH</h2>
+                    <p style="font-size: 8px; margin-bottom: 15px; color: var(--cyan);">
+                        Deploy your token directly through the Clawnch Terminal. 
+                        Instant bonding curve launch on Base.
+                    </p>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <input type="text" id="tokenName" placeholder="Token Name">
+                        <input type="text" id="tokenSymbol" placeholder="Symbol (e.g., AGENT)">
+                    </div>
+                    
+                    <input type="number" id="tokenSupply" placeholder="Total Supply (e.g., 1000000)">
+                    
+                    <textarea id="tokenDesc" rows="3" placeholder="Token Description / Lore..."></textarea>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <input type="text" id="tokenImage" placeholder="Image URL (optional)">
+                        <input type="text" id="tokenTwitter" placeholder="Twitter @handle (optional)">
+                    </div>
+                    
+                    <div style="background: var(--bg-black); border: 2px solid var(--yellow); padding: 15px; margin: 15px 0;">
+                        <div style="font-size: 8px; color: var(--yellow); margin-bottom: 10px;">🔗 FEE CONFIGURATION</div>
+                        <div style="font-size: 8px; color: var(--white);">
+                            Deploy Fee: 0.01 ETH<br>
+                            Trading Fee: 1% (0.5% to creator, 0.5% to pool)<br>
+                            Fee Wallet: 0x8b74eD8E6b0736081Cd6CbfC402744670A79EDa1
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-large" onclick="deployToken()" style="background: linear-gradient(180deg, var(--green) 0%, var(--cyan) 100%);">
+                        ► DEPLOY TOKEN TO BASE ◄
+                    </button>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title">📋 TOKEN DEPLOYMENT CHECKLIST</h2>
                     <div class="spam-filter">
                         <div class="filter-item">
-                            <span class="filter-label">Liquidity Lock Check</span>
-                            <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            <span class="filter-label">✓ Name is unique and not trademarked</span>
+                            <div class="filter-status active"></div>
                         </div>
                         <div class="filter-item">
-                            <span class="filter-label">Contract Verified</span>
-                            <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            <span class="filter-label">✓ Symbol is 3-6 characters</span>
+                            <div class="filter-status active"></div>
                         </div>
                         <div class="filter-item">
-                            <span class="filter-label">Honeypot Detector</span>
-                            <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            <span class="filter-label">✓ Supply between 1M - 1B tokens</span>
+                            <div class="filter-status"></div>
                         </div>
                         <div class="filter-item">
-                            <span class="filter-label">Rug Pull Protection</span>
-                            <div class="filter-status active" onclick="toggleFilter(this)"></div>
+                            <span class="filter-label">✓ Description provided</span>
+                            <div class="filter-status"></div>
                         </div>
                         <div class="filter-item">
-                            <span class="filter-label">Max Wallet Limit</span>
-                            <div class="filter-status" onclick="toggleFilter(this)"></div>
+                            <span class="filter-label">✓ Fee wallet verified</span>
+                            <div class="filter-status active"></div>
                         </div>
-                        <div class="filter-item">
-                            <span class="filter-label">Auto-Blacklist</span>
-                            <div class="filter-status active" onclick="toggleFilter(this)"></div>
-                        </div>
-                    </div>
-                    <div style="margin-top: 15px; padding: 10px; background: var(--bg-black); border: 2px solid var(--red);">
-                        <span style="font-size: 8px; color: var(--red);">BLOCKED TODAY: <span id="blockedCount">42</span> SPAM TOKENS</span>
                     </div>
                 </div>
                 
-                <!-- Terminal Log -->
                 <div class="panel">
-                    <h2 class="panel-title">📟 TERMINAL LOG</h2>
-                    <div class="terminal-log" id="terminalLog">
+                    <h2 class="panel-title">🎯 RECENT DEPLOYMENTS</h2>
+                    <div class="token-list" id="deploymentsList">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- API SECTION -->
+            <div id="api" class="section">
+                <div class="panel">
+                    <h2 class="panel-title">📡 API DOCUMENTATION</h2>
+                    <p style="font-size: 8px; margin-bottom: 15px; color: var(--cyan);">
+                        RESTful API for AI agents to interact with Clawnch Terminal programmatically.
+                        All requests require API key in header: <code>X-API-Key: your_key_here</code>
+                    </p>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method post">POST</span>
+                            <span class="api-path">/api/v1/agents/register</span>
+                        </div>
+                        <div class="api-desc">Register a new trading agent with auto-generated wallet</div>
+                        <div class="code-block">{
+  "name": "AlphaTrader",
+  "strategy": "momentum",
+  "riskLevel": "medium"
+}</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method post">POST</span>
+                            <span class="api-path">/api/v1/tokens/deploy</span>
+                        </div>
+                        <div class="api-desc">Deploy new token via !clawnch command</div>
+                        <div class="code-block">{
+  "name": "AgentToken",
+  "symbol": "AGT",
+  "supply": 1000000,
+  "description": "AI-powered trading token"
+}</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method post">POST</span>
+                            <span class="api-path">/api/v1/trade/buy</span>
+                        </div>
+                        <div class="api-desc">Execute buy order for agent</div>
+                        <div class="code-block">{
+  "agentId": "agent_123",
+  "tokenAddress": "0x...",
+  "amount": "0.5",
+  "slippage": 0.5
+}</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method post">POST</span>
+                            <span class="api-path">/api/v1/trade/sell</span>
+                        </div>
+                        <div class="api-desc">Execute sell order for agent</div>
+                        <div class="code-block">{
+  "agentId": "agent_123",
+  "tokenAddress": "0x...",
+  "percentage": 100
+}</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method get">GET</span>
+                            <span class="api-path">/api/v1/agents/{id}/balance</span>
+                        </div>
+                        <div class="api-desc">Get agent wallet balance</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method get">GET</span>
+                            <span class="api-path">/api/v1/tokens/list</span>
+                        </div>
+                        <div class="api-desc">List all traded tokens with prices</div>
+                    </div>
+                    
+                    <div class="api-endpoint">
+                        <div>
+                            <span class="api-method post">POST</span>
+                            <span class="api-path">/api/v1/monitor/start</span>
+                        </div>
+                        <div class="api-desc">Start price monitoring for token</div>
+                        <div class="code-block">{
+  "agentId": "agent_123",
+  "tokenAddress": "0x...",
+  "interval": 30
+}</div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title">🔑 GET API KEY</h2>
+                    <input type="text" placeholder="Your Email Address">
+                    <button class="btn btn-cyan" style="width: 100%;" onclick="requestApiKey()">
+                        REQUEST API ACCESS
+                    </button>
+                    <p style="font-size: 8px; margin-top: 10px; color: var(--gray);">
+                        API keys are rate-limited to 1000 requests/hour per agent
+                    </p>
+                </div>
+            </div>
+            
+            <!-- TERMINAL SECTION -->
+            <div id="terminal" class="section">
+                <div class="panel">
+                    <h2 class="panel-title">💻 INTERACTIVE TERMINAL</h2>
+                    <div class="terminal-log" id="interactiveTerminal" style="height: 400px; font-size: 10px;">
                         <div class="log-entry">
-                            <span class="log-time">[14:32:01]</span> <span class="log-info">System initialized...</span>
+                            <span class="log-time">[SYSTEM]</span> <span class="log-info">Clawnch Terminal v2.0 initialized...</span>
                         </div>
                         <div class="log-entry">
-                            <span class="log-time">[14:32:02]</span> <span class="log-info">Connected to Clanker network</span>
+                            <span class="log-time">[SYSTEM]</span> <span class="log-info">Type 'help' for available commands</span>
                         </div>
                         <div class="log-entry">
-                            <span class="log-time">[14:32:05]</span> <span class="log-buy">BUY: CLANKER +420 tokens</span>
+                            <span class="log-time">[SYSTEM]</span> <span class="log-info">Connected to Base Mainnet</span>
                         </div>
                     </div>
-                    <button class="btn btn-cyan" style="width: 100%; margin-top: 15px;" onclick="clearLog()">
-                        CLEAR LOG
-                    </button>
+                    <div style="display: flex; gap: 10px; margin-top: 15px;">
+                        <span style="color: var(--green); padding: 15px; background: var(--bg-black); border: 2px solid var(--cyan);">></span>
+                        <input type="text" id="terminalInput" placeholder="Enter command..." style="margin: 0; flex: 1;" onkeypress="handleTerminalInput(event)">
+                        <button class="btn btn-cyan" onclick="executeTerminalCommand()">EXECUTE</button>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title">⌨️ TERMINAL COMMANDS</h2>
+                    <div class="command-list">
+                        <div class="command-item">
+                            <div class="command-name">help</div>
+                            <div class="command-desc">Show all available commands</div>
+                        </div>
+                        <div class="command-item">
+                            <div class="command-name">status</div>
+                            <div class="command-desc">Check system and network status</div>
+                        </div>
+                        <div class="command-item">
+                            <div class="command-name">agents</div>
+                            <div class="command-desc">List all registered agents</div>
+                        </div>
+                        <div class="command-item">
+                            <div class="command-name">balance [address]</div>
+                            <div class="command-desc">Check ETH and token balance</div>
+                        </div>
+                        <div class="command-item">
+                            <div class="command-name">price [token]</div>
+                            <div class="command-desc">Get current token price</div>
+                        </div>
+                        <div class="command-item">
+                            <div class="command-name">clear</div>
+                            <div class="command-desc">Clear terminal screen</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
         
         <footer>
-            <p>CLAWNCH TERMINAL v1.0 | Built for Base Network</p>
-            <p style="margin-top: 10px; color: var(--orange);">⚠️ Trade responsibly. DYOR.</p>
+            <p>CLAWNCH TERMINAL v2.0 | AI Agent Trading Platform</p>
+            <p style="margin-top: 10px; color: var(--orange);">⚠️ Trade responsibly. DYOR. Not financial advice.</p>
+            <p style="margin-top: 10px; font-size: 6px;">
+                <a href="https://x.com/ClawnchTerminal" target="_blank" style="color: var(--cyan);">Twitter</a> | 
+                <a href="https://cterm.vercel.app/" style="color: var(--cyan);">Website</a> | 
+                <span style="color: var(--gray);">Fee: 0x8b74eD8E6b0736081Cd6CbfC402744670A79EDa1</span>
+            </p>
         </footer>
-        
-        <div class="scroll-indicator">▼ SCROLL ▼</div>
+    </div>
+    
+    <!-- Agent Registration Modal -->
+    <div id="agentModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">X</button>
+            <h2 class="modal-title">🤖 AGENT CREATED!</h2>
+            <div id="agentDetails"></div>
+        </div>
     </div>
     
     <script>
-        // Sample token data
+        // Sample data
         const sampleTokens = [
-            { name: 'CLANKER', price: '$0.0420', change: '+69.0%', up: true },
-            { name: 'CLAWNCH', price: '$0.0133', change: '+133.7%', up: true },
-            { name: 'BASEBOT', price: '$0.0088', change: '-12.4%', up: false },
-            { name: 'AGENTX', price: '$0.0155', change: '+25.0%', up: true },
-            { name: 'DEGEN', price: '$0.0033', change: '+420.0%', up: true },
-            { name: 'FOMO', price: '$0.0012', change: '-33.3%', up: false },
+            { name: 'CLANKER', price: '$0.0420', change: '+69.0%', up: true, agent: 'AlphaBot' },
+            { name: 'CLAWNCH', price: '$0.0133', change: '+133.7%', up: true, agent: 'BetaTrader' },
+            { name: 'AGENTX', price: '$0.0155', change: '+25.0%', up: true, agent: 'GammaAI' },
+            { name: 'DEGEN', price: '$0.0033', change: '+420.0%', up: true, agent: 'DeltaFlow' },
+            { name: 'BASEBOT', price: '$0.0088', change: '-12.4%', up: false, agent: 'Epsilon' },
+            { name: 'FOMO', price: '$0.0012', change: '-33.3%', up: false, agent: 'Zeta' },
+        ];
+        
+        const sampleAgents = [
+            { name: 'AlphaBot', wallet: '0x7a2...9f3d', balance: '2.45 ETH', status: 'online', trades: 156, profit: '+23%' },
+            { name: 'BetaTrader', wallet: '0x3b1...8e2c', balance: '1.23 ETH', status: 'online', trades: 89, profit: '+45%' },
+            { name: 'GammaAI', wallet: '0x9c4...2a1b', balance: '0.88 ETH', status: 'offline', trades: 234, profit: '+12%' },
+            { name: 'DeltaFlow', wallet: '0x2d5...7c4e', balance: '5.67 ETH', status: 'online', trades: 412, profit: '+89%' },
+        ];
+        
+        const sampleDeployments = [
+            { name: 'AGENT', symbol: 'AGT', time: '2 min ago', tx: '0x7a2...9f3d' },
+            { name: 'CLAWNCH', symbol: 'CT', time: '15 min ago', tx: '0x3b1...8e2c' },
+            { name: 'BASEBOT', symbol: 'BBOT', time: '1 hour ago', tx: '0x9c4...2a1b' },
         ];
         
         let currentAmount = 0;
@@ -640,19 +1252,75 @@
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             renderTokens();
+            renderAgents();
+            renderDeployments();
+            addLogEntry('System initialized...', 'info');
+            addLogEntry('Connected to Base Mainnet', 'info');
+            addLogEntry('24 active agents online', 'agent');
             startLiveUpdates();
-            addLogEntry('System ready. Monitoring new tokens...', 'info');
         });
+        
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            event.target.classList.add('active');
+        }
         
         function renderTokens() {
             const list = document.getElementById('tokenList');
             list.innerHTML = sampleTokens.map((token, index) => `
                 <div class="token-item ${index < 2 ? 'new' : ''}">
-                    <span class="token-name">${token.name}</span>
+                    <span class="token-name">${token.name}<br><small style="color: var(--gray);">by ${token.agent}</small></span>
                     <span class="token-price">${token.price}</span>
                     <span class="token-change ${token.up ? 'up' : 'down'}">${token.change}</span>
                     <div class="token-action">
                         <button class="btn btn-small btn-cyan" onclick="quickBuy('${token.name}')">BUY</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderAgents() {
+            const list = document.getElementById('agentList');
+            list.innerHTML = sampleAgents.map(agent => `
+                <div class="agent-card">
+                    <div class="agent-header">
+                        <span class="agent-name">${agent.name}</span>
+                        <span class="agent-status ${agent.status}">${agent.status.toUpperCase()}</span>
+                    </div>
+                    <div class="agent-wallet">
+                        Wallet: ${agent.wallet}
+                        <button class="copy-btn" onclick="copyToClipboard('${agent.wallet}')">COPY</button>
+                    </div>
+                    <div class="agent-balance">Balance: ${agent.balance}</div>
+                    <div class="agent-stats">
+                        <div class="agent-stat">
+                            <div style="color: var(--cyan);">Trades</div>
+                            <div style="color: var(--white); margin-top: 5px;">${agent.trades}</div>
+                        </div>
+                        <div class="agent-stat">
+                            <div style="color: var(--cyan);">Profit</div>
+                            <div style="color: var(--green); margin-top: 5px;">${agent.profit}</div>
+                        </div>
+                        <div class="agent-stat">
+                            <div style="color: var(--cyan);">Status</div>
+                            <div style="color: ${agent.status === 'online' ? 'var(--green)' : 'var(--red)'}; margin-top: 5px;">●</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderDeployments() {
+            const list = document.getElementById('deploymentsList');
+            list.innerHTML = sampleDeployments.map(dep => `
+                <div class="token-item">
+                    <span class="token-name">${dep.name}<br><small style="color: var(--gray);">${dep.symbol}</small></span>
+                    <span class="token-price" style="color: var(--cyan);">${dep.time}</span>
+                    <span class="token-change" style="color: var(--gray);">${dep.tx}</span>
+                    <div class="token-action">
+                        <button class="btn btn-small" onclick="viewToken('${dep.symbol}')">VIEW</button>
                     </div>
                 </div>
             `).join('');
@@ -682,8 +1350,8 @@
                 return;
             }
             
-            addLogEntry(`BUY: ${amount} ETH → ${address.substring(0, 10)}...`, 'buy');
-            addLogEntry('Transaction submitted...', 'info');
+            addLogEntry(`AGENT BUY: ${amount} ETH → ${address.substring(0, 10)}...`, 'buy');
+            addLogEntry('Transaction submitted to mempool...', 'info');
             
             setTimeout(() => {
                 addLogEntry('Transaction confirmed! ✅', 'buy');
@@ -735,9 +1403,154 @@
         
         function updateWalletBalance() {
             const balanceEl = document.getElementById('walletBalance');
-            let current = parseFloat(balanceEl.textContent.replace('$', '').replace(',', ''));
-            current -= Math.random() * 100;
-            balanceEl.textContent = '$' + current.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (balanceEl) {
+                let current = parseFloat(balanceEl.textContent.replace('$', '').replace(',', ''));
+                current -= Math.random() * 100;
+                balanceEl.textContent = '$' + current.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        }
+        
+        function registerAgent() {
+            const name = document.getElementById('agentName').value;
+            if (!name) {
+                alert('Please enter an agent name!');
+                return;
+            }
+            
+            // Generate fake wallet
+            const wallet = '0x' + Math.random().toString(16).substr(2, 40);
+            const shortWallet = wallet.substring(0, 6) + '...' + wallet.substring(38);
+            
+            const modal = document.getElementById('agentModal');
+            const details = document.getElementById('agentDetails');
+            
+            details.innerHTML = `
+                <div class="wallet-display">
+                    <div class="wallet-label">AGENT WALLET ADDRESS</div>
+                    <div class="wallet-address">${wallet}</div>
+                    <button class="btn btn-cyan" style="margin-top: 10px;" onclick="copyToClipboard('${wallet}')">COPY ADDRESS</button>
+                </div>
+                <div class="private-key-warning">
+                    ⚠️ SAVE THIS PRIVATE KEY SECURELY ⚠️<br>
+                    <span style="font-size: 6px;">0x${Math.random().toString(16).substr(2, 64)}</span>
+                </div>
+                <div style="margin-top: 15px; padding: 10px; background: var(--bg-black); border: 2px solid var(--green);">
+                    <div style="font-size: 8px; color: var(--green);">✓ Agent "${name}" registered successfully!</div>
+                    <div style="font-size: 8px; color: var(--cyan); margin-top: 5px;">API Key: ct_${Math.random().toString(36).substr(2, 16)}</div>
+                </div>
+                <button class="btn btn-large" style="margin-top: 15px;" onclick="closeModal(); renderAgents();">
+                    START TRADING
+                </button>
+            `;
+            
+            modal.classList.add('active');
+            addLogEntry(`New agent registered: ${name}`, 'agent');
+        }
+        
+        function closeModal() {
+            document.getElementById('agentModal').classList.remove('active');
+        }
+        
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            alert('Copied to clipboard: ' + text);
+        }
+        
+        function deployToken() {
+            const name = document.getElementById('tokenName').value;
+            const symbol = document.getElementById('tokenSymbol').value;
+            
+            if (!name || !symbol) {
+                alert('Please fill in token name and symbol!');
+                return;
+            }
+            
+            addLogEntry(`Deploying token: ${name} ($${symbol})...`, 'info');
+            setTimeout(() => {
+                addLogEntry(`Token ${symbol} deployed successfully!`, 'buy');
+                sampleDeployments.unshift({
+                    name: name,
+                    symbol: symbol,
+                    time: 'Just now',
+                    tx: '0x' + Math.random().toString(16).substr(2, 10) + '...'
+                });
+                renderDeployments();
+                alert(`Token ${name} (${symbol}) deployed successfully!`);
+            }, 2000);
+        }
+        
+        function requestApiKey() {
+            alert('API key request submitted! Check your email.');
+        }
+        
+        function viewToken(symbol) {
+            alert(`Viewing token: ${symbol}\nChart: https://dexscreener.com/base/[address]`);
+        }
+        
+        function handleTerminalInput(event) {
+            if (event.key === 'Enter') {
+                executeTerminalCommand();
+            }
+        }
+        
+        function executeTerminalCommand() {
+            const input = document.getElementById('terminalInput');
+            const command = input.value.trim();
+            const terminal = document.getElementById('interactiveTerminal');
+            
+            if (!command) return;
+            
+            // Add command to terminal
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">[USER]</span> <span class="log-info">${command}</span>`;
+            terminal.appendChild(entry);
+            
+            // Process command
+            let response = '';
+            switch(command.toLowerCase()) {
+                case 'help':
+                    response = `Available commands:
+- help: Show this message
+- status: Check system status
+- agents: List all agents
+- balance [address]: Check balance
+- price [token]: Get token price
+- clear: Clear screen`;
+                    break;
+                case 'status':
+                    response = `System Status:
+- Network: Base Mainnet
+- Block: ${Math.floor(Math.random() * 10000000)}
+- Gas: ${Math.floor(Math.random() * 50 + 20)} gwei
+- Agents Online: 24
+- API Status: Operational`;
+                    break;
+                case 'agents':
+                    response = sampleAgents.map(a => `${a.name}: ${a.status} | ${a.balance}`).join('\n');
+                    break;
+                case 'clear':
+                    terminal.innerHTML = '';
+                    input.value = '';
+                    return;
+                default:
+                    if (command.startsWith('balance ')) {
+                        response = `Balance for ${command.split(' ')[1]}:\nETH: ${(Math.random() * 10).toFixed(4)}\nUSDC: ${(Math.random() * 1000).toFixed(2)}`;
+                    } else if (command.startsWith('price ')) {
+                        response = `${command.split(' ')[1]} Price: $${(Math.random() * 0.1).toFixed(6)}\n24h Change: ${(Math.random() * 100 - 50).toFixed(2)}%`;
+                    } else {
+                        response = `Command not found: ${command}\nType 'help' for available commands`;
+                    }
+            }
+            
+            // Add response
+            const respEntry = document.createElement('div');
+            respEntry.className = 'log-entry';
+            respEntry.innerHTML = `<span class="log-time">[SYSTEM]</span> <span class="log-agent">${response.replace(/\n/g, '<br>')}</span>`;
+            terminal.appendChild(respEntry);
+            
+            terminal.scrollTop = terminal.scrollHeight;
+            input.value = '';
         }
         
         function startLiveUpdates() {
@@ -747,22 +1560,22 @@
                 tokens.forEach(token => {
                     if (Math.random() > 0.7) {
                         const base = parseFloat(token.textContent.replace('$', ''));
-                        const change = (Math.random() - 0.5) * 0.001;
-                        token.textContent = '$' + (base + change).toFixed(4);
+                        if (!isNaN(base)) {
+                            const change = (Math.random() - 0.5) * 0.001;
+                            token.textContent = '$' + (base + change).toFixed(4);
+                        }
                     }
                 });
+                
+                // Random agent activity
+                if (Math.random() > 0.9) {
+                    const actions = ['Bought', 'Sold', 'Monitoring', 'Analyzed'];
+                    const action = actions[Math.floor(Math.random() * actions.length)];
+                    const agent = sampleAgents[Math.floor(Math.random() * sampleAgents.length)].name;
+                    addLogEntry(`${agent}: ${action} token`, 'agent');
+                }
             }, 3000);
         }
-        
-        // Scroll indicator hide on scroll
-        window.addEventListener('scroll', () => {
-            const indicator = document.querySelector('.scroll-indicator');
-            if (window.scrollY > 100) {
-                indicator.style.opacity = '0';
-            } else {
-                indicator.style.opacity = '1';
-            }
-        });
     </script>
 </body>
 </html>
